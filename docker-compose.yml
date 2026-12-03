@@ -1,0 +1,54 @@
+# Desenvolvimento local: app + Postgres em container.
+# Para produção use docker-compose.prod.yml, com Postgres externo (Coolify).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-desejo_aberto}
+      POSTGRES_USER: ${POSTGRES_USER:-desejo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-desejo}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-desejo} -d ${POSTGRES_DB:-desejo_aberto}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # Sobrescreve o host do banco para a rede interna do compose.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-desejo}:${POSTGRES_PASSWORD:-desejo}@db:5432/${POSTGRES_DB:-desejo_aberto}?schema=public
+      NODE_ENV: production
+      # Ambiente local: garante o catálogo no primeiro start (idempotente).
+      RUN_SEED_ON_START: ${RUN_SEED_ON_START:-true}
+      # Local roda em HTTP; em produção (HTTPS) deixe o padrão true.
+      COOKIE_SECURE: 'false'
+    ports:
+      - '${PORT:-3000}:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  db-data:

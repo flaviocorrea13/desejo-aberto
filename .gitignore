@@ -1,0 +1,40 @@
+# deps
+node_modules/
+.pnp
+.pnp.*
+
+# next
+.next/
+out/
+next-env.d.ts
+
+# env
+.env
+.env.local
+.env.production
+.env.staging
+.env.*.local
+
+# prisma
+prisma/*.db
+prisma/*.db-journal
+
+# tests / tooling
+coverage/
+.vitest/
+*.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# logs
+npm-debug.log*
+*.log
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

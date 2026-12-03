@@ -1,0 +1,36 @@
+# Produção: o Postgres NÃO faz parte deste compose.
+# Ele deve ser um recurso separado (Coolify, managed Postgres etc.), com
+# acesso público desligado e DATABASE_URL interna definida em .env.production.
+#
+# Uso local de produção:
+#   cp .env.example .env.production   # ajuste DATABASE_URL para o banco externo
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Para desenvolvimento local com banco em container, use docker-compose.yml.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      RUN_SEED_ON_START: ${RUN_SEED_ON_START:-false}
+    ports:
+      - '${PORT:-3000}:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s

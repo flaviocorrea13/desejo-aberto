@@ -1,0 +1,270 @@
+// Desejo Aberto - schema Prisma
+// Regra de ouro: nada de resposta individual em claro. O conteúdo sensível
+// (decisão, intensidade, papel, realidade) vive cifrado em Response.payloadEnc.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CoupleStatus {
+  PENDING
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+enum AgreementStatus {
+  DRAFT
+  CONFIRMED
+  PAUSED
+  ENDED
+}
+
+enum AuditEventType {
+  LOGIN
+  PIN_LOCKED
+  INVITE_CREATED
+  PARTNER_JOINED
+  ACCOUNT_DELETED
+}
+
+model User {
+  id       String   @id @default(uuid())
+  email    String   @unique
+  pinHash  String
+  pinUpdatedAt DateTime
+  ageConfirmedAt DateTime
+  termsAcceptedAt DateTime?
+  coupleId String?
+  couple   Couple?  @relation(fields: [coupleId], references: [id], onDelete: SetNull)
+
+  failedPinAttempts Int       @default(0)
+  lockedUntil       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions           Session[]
+  responses          Response[]
+  invitesCreated     Invite[]               @relation("InviteCreatedBy")
+  invitesUsed        Invite[]               @relation("InviteUsedBy")
+  magicLinks         MagicLink[]
+  pushSubscriptions  PushSubscription[]
+  auditEvents        AuditEvent[]
+  confirmedAgreementsA Agreement[]          @relation("AgreementConfirmedByA")
+  confirmedAgreementsB Agreement[]          @relation("AgreementConfirmedByB")
+  pausedCouples      Couple[]               @relation("CouplePausedBy")
+  endedCouples       Couple[]               @relation("CoupleEndedBy")
+  pausedAgreements   Agreement[]            @relation("AgreementPausedBy")
+  endedAgreements    Agreement[]            @relation("AgreementEndedBy")
+}
+
+model Couple {
+  id        String       @id @default(uuid())
+  status    CoupleStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  pausedAt      DateTime?
+  pausedByUserId String?
+  pausedBy      User?     @relation("CouplePausedBy", fields: [pausedByUserId], references: [id], onDelete: SetNull)
+
+  endedAt      DateTime?
+  endedByUserId String?
+  endedBy      User?     @relation("CoupleEndedBy", fields: [endedByUserId], references: [id], onDelete: SetNull)
+
+  members   User[]
+  invites   Invite[]
+  responses Response[]
+  matches   Match[]
+  agreements Agreement[]
+  categoryReveals CategoryReveal[]
+
+  @@index([status])
+}
+
+model CategoryReveal {
+  id         String   @id @default(uuid())
+  coupleId   String
+  couple     Couple   @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+  category   String
+  revealedAt DateTime @default(now())
+
+  // Uma vez revelada, a categoria nunca volta a ficar oculta.
+  @@unique([coupleId, category])
+  @@index([coupleId])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  unlockedUntil DateTime
+  createdAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  revokedAt DateTime?
+
+  @@index([userId])
+}
+
+model Invite {
+  id             String    @id @default(uuid())
+  coupleId       String
+  couple         Couple    @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+  codeHash       String    @unique
+  codeLast4      String
+  createdByUserId String
+  createdBy      User      @relation("InviteCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  usedByUserId   String?
+  usedBy         User?     @relation("InviteUsedBy", fields: [usedByUserId], references: [id], onDelete: SetNull)
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([coupleId])
+}
+
+model Card {
+  id       String   @id
+  category String
+  title    String
+  text     String
+  roles    String[] @default([])
+  order    Int
+  active   Boolean  @default(true)
+
+  responses  Response[]
+  matches    Match[]
+  agreements Agreement[]
+
+  @@index([order])
+}
+
+model Response {
+  id         String @id @default(uuid())
+  coupleId   String
+  couple     Couple @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cardId     String
+  card       Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  // Cifrado (AES-256-GCM). Contém { decision, intensity, role, reality }.
+  payloadEnc String
+  keyVersion Int    @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, cardId])
+  @@index([coupleId, cardId])
+}
+
+model Match {
+  id       String @id @default(uuid())
+  coupleId String
+  couple   Couple @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+  cardId   String
+  card     Card   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Marcador de existência. Papéis/faixas são derivados das respostas
+  // no momento da leitura, para nunca ficar obsoleto nem vazar após reversão.
+  @@unique([coupleId, cardId])
+  @@index([coupleId])
+}
+
+model Agreement {
+  id       String  @id @default(uuid())
+  coupleId String
+  couple   Couple  @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+
+  // null = acordo geral do casal. scopeKey = "general" ou o cardId.
+  cardId   String?
+  card     Card?   @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  scopeKey String
+
+  // Conteúdo inteiro cifrado (AES-256-GCM): limites, regras, proteção/saúde,
+  // palavra e gesto de parada, cuidado do depois.
+  contentEnc String
+  keyVersion Int    @default(1)
+
+  status AgreementStatus @default(DRAFT)
+
+  confirmedByAUserId String?
+  confirmedByA       User?     @relation("AgreementConfirmedByA", fields: [confirmedByAUserId], references: [id], onDelete: SetNull)
+  confirmedAAt       DateTime?
+
+  confirmedByBUserId String?
+  confirmedByB       User?     @relation("AgreementConfirmedByB", fields: [confirmedByBUserId], references: [id], onDelete: SetNull)
+  confirmedBAt       DateTime?
+
+  pausedAt       DateTime?
+  pausedByUserId String?
+  pausedBy       User?     @relation("AgreementPausedBy", fields: [pausedByUserId], references: [id], onDelete: SetNull)
+
+  endedAt       DateTime?
+  endedByUserId String?
+  endedBy       User?     @relation("AgreementEndedBy", fields: [endedByUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([coupleId, scopeKey])
+  @@index([coupleId])
+}
+
+model AuditEvent {
+  id        String         @id @default(uuid())
+  userId    String?
+  user      User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type      AuditEventType
+  createdAt DateTime       @default(now())
+
+  // Sem cardId, sem decisão, sem IP. Só o necessário para auditoria de acesso.
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model MagicLink {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+}

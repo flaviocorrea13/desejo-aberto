@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+coverage
+tests
+*.log
+README.md
+docs
+docker-compose*.yml

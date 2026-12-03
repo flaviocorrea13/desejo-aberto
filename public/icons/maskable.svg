@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Desejo Aberto">
+  <defs>
+    <linearGradient id="rose2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f27a99"/>
+      <stop offset="100%" stop-color="#c92c55"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0b0a0e"/>
+  <circle cx="256" cy="244" r="96" fill="none" stroke="url(#rose2)" stroke-width="16"/>
+  <path d="M256 148c-35 0-59 22-59 51 0 27 19 42 29 57 6 8 9 15 9 26h42c0-11 3-18 9-26 10-15 29-30 29-57 0-29-24-51-59-51Z" fill="none" stroke="url(#rose2)" stroke-width="12" stroke-linejoin="round"/>
+  <circle cx="256" cy="218" r="18" fill="url(#rose2)"/>
+  <path d="M256 236v32" stroke="url(#rose2)" stroke-width="12" stroke-linecap="round"/>
+</svg>
