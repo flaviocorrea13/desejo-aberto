@@ -42,12 +42,12 @@ async function joinCouple(page: Page, code: string) {
 }
 
 /**
- * Responde as 9 cartas de Exibicionismo (a primeira categoria do catálogo)
+ * Responde as 10 cartas de Exibicionismo (a primeira categoria do catálogo)
  * com Talvez + Só fantasia. Em cartas com papel, escolhe "Tanto faz".
  */
 async function answerFirstCategory(page: Page) {
   await page.goto('/cartas');
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     await expect(page.getByText('Uma carta por vez')).toBeVisible();
     await page.getByRole('button', { name: 'Talvez', exact: true }).click();
 

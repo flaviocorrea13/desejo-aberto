@@ -39,14 +39,14 @@ describe('seed de cartas', () => {
     for (const card of cards) counts.set(card.cat, (counts.get(card.cat) ?? 0) + 1);
 
     expect(Object.fromEntries(counts)).toEqual({
-      Exibicionismo: 9,
-      Voyeurismo: 6,
-      Hotwife: 8,
-      Cuckold: 7,
-      'Troca de lugares': 4,
-      Roleplay: 5,
-      Lugares: 5,
-      'Conversa e ciúme': 6,
+      Exibicionismo: 10,
+      Voyeurismo: 7,
+      Hotwife: 12,
+      Cuckold: 8,
+      'Troca de lugares': 2,
+      Roleplay: 3,
+      Lugares: 3,
+      'Conversa e ciúme': 5,
       Acordos: 5,
       'Depois e cuidado': 5,
     });
